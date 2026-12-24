@@ -1,0 +1,8 @@
+# File yang tidak dibutuhkan saat runtime di Vercel
+hasil_training_colab.zip
+data/
+model/model_lstm_sentimen.keras
+__pycache__/
+.venv/
+venv/
+.git/

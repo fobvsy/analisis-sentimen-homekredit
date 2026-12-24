@@ -1,0 +1,2877 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Analisis Sentimen Ulasan Home Credit (Bidirectional LSTM)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #f7f8fa;
+        --surface: #ffffff;
+        --surface-subtle: #f1f3f6;
+        --ink: #161b22;
+        --ink-muted: #4b5563;
+        --rule: #d5dbe3;
+        --rule-strong: #161b22;
+        --accent: #c8102e;
+        --accent-hover: #a30d25;
+        --pos: #146c43;
+        --pos-bg: #e8f5ee;
+        --pos-border: #a7d7be;
+        --neg: #b42318;
+        --neg-bg: #fdecec;
+        --neg-border: #f3b7b3;
+        --neutral-bg: #eef1f5;
+        --neutral-border: #cbd3dd;
+        --cm-hit-bg: #eef4fa;
+        --cm-hit-ink: #163a5f;
+        --radius-sm: 4px;
+        --radius-md: 6px;
+        --radius-lg: 10px;
+        --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+        --font-sans: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+          animation-duration: 0.01ms !important;
+        }
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        font-size: 0.95rem;
+        line-height: 1.6;
+        border-top: 3px solid var(--accent);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: inherit;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .skip-link {
+        position: absolute;
+        left: -9999px;
+        top: 0.75rem;
+        background: var(--ink);
+        color: #ffffff;
+        padding: 0.65rem 1rem;
+        border-radius: var(--radius-md);
+        font-weight: 600;
+        text-decoration: none;
+        z-index: 100;
+      }
+
+      .skip-link:focus {
+        left: 1rem;
+      }
+
+      .page-shell {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 1.25rem 1rem 3rem;
+      }
+
+      /* Navigation */
+      .top-nav {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .site-mark {
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: var(--ink);
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+      }
+
+      .nav-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      .nav-links a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0.45rem 0.7rem;
+        border-radius: var(--radius-md);
+        text-decoration: none;
+        font-size: 0.86rem;
+        font-weight: 500;
+        color: var(--ink-muted);
+        transition: background-color 150ms ease, color 150ms ease;
+      }
+
+      .nav-links a:hover {
+        background: var(--surface-subtle);
+        color: var(--ink);
+      }
+
+      /* Masthead */
+      .masthead {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+        padding: 2rem 0 2.25rem;
+        border-bottom: 1.5px solid var(--rule-strong);
+      }
+
+      .masthead-title {
+        font-family: var(--font-serif);
+        font-size: clamp(1.75rem, 3.6vw, 2.45rem);
+        font-weight: 600;
+        line-height: 1.18;
+        letter-spacing: -0.015em;
+        margin: 0 0 0.75rem;
+        max-width: 24ch;
+      }
+
+      .masthead-lead {
+        margin: 0;
+        color: var(--ink-muted);
+        font-size: 0.96rem;
+        max-width: 64ch;
+      }
+
+      .spec-list {
+        margin: 0;
+        padding: 1rem 1.15rem;
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: var(--radius-md);
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.85rem 1rem;
+        align-self: start;
+      }
+
+      .spec-item {
+        min-width: 0;
+      }
+
+      .spec-item dt {
+        font-size: 0.78rem;
+        color: var(--ink-muted);
+        margin-bottom: 0.15rem;
+      }
+
+      .spec-item dd {
+        margin: 0;
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Sections */
+      .report-section {
+        padding: 2.25rem 0;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .report-section:last-of-type {
+        border-bottom: none;
+      }
+
+      .section-header {
+        margin-bottom: 1.35rem;
+      }
+
+      .section-title {
+        font-family: var(--font-serif);
+        font-size: clamp(1.3rem, 2.2vw, 1.62rem);
+        font-weight: 600;
+        line-height: 1.25;
+        margin: 0 0 0.35rem;
+      }
+
+      .section-desc {
+        margin: 0;
+        color: var(--ink-muted);
+        font-size: 0.92rem;
+        max-width: 70ch;
+      }
+
+      /* Shared Panels, Forms & Buttons */
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: var(--radius-lg);
+        padding: 1.25rem;
+        min-width: 0;
+      }
+
+      .field-top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-bottom: 0.55rem;
+      }
+
+      .field-label {
+        font-weight: 600;
+        font-size: 0.92rem;
+        color: var(--ink);
+      }
+
+      .char-counter {
+        font-size: 0.82rem;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      textarea,
+      select {
+        width: 100%;
+        padding: 0.75rem 0.9rem;
+        border: 1px solid var(--rule);
+        border-radius: var(--radius-md);
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        font-size: 0.94rem;
+        line-height: 1.5;
+        transition: border-color 150ms ease, background-color 150ms ease;
+      }
+
+      textarea {
+        min-height: 150px;
+        resize: vertical;
+      }
+
+      select {
+        min-height: 44px;
+        background: var(--surface);
+      }
+
+      textarea:focus,
+      select:focus {
+        background: var(--surface);
+        border-color: var(--accent);
+      }
+
+      .form-hint {
+        margin: 0.45rem 0 1rem;
+        font-size: 0.82rem;
+        color: var(--ink-muted);
+      }
+
+      .action-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        align-items: center;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0.65rem 1.2rem;
+        border-radius: var(--radius-md);
+        font-family: var(--font-sans);
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+      }
+
+      .btn-primary {
+        background: var(--accent);
+        color: #ffffff;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: var(--accent-hover);
+      }
+
+      .btn-primary:active:not(:disabled) {
+        background: #870a1e;
+      }
+
+      .btn-primary:disabled,
+      .btn-secondary:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .btn-secondary {
+        background: var(--surface);
+        color: var(--ink);
+        border-color: var(--rule);
+      }
+
+      .btn-secondary:hover:not(:disabled) {
+        background: var(--surface-subtle);
+        border-color: #b4beca;
+      }
+
+      .btn-download {
+        background: var(--ink);
+        color: #ffffff;
+      }
+
+      .btn-download:hover {
+        background: #2b3440;
+      }
+
+      .btn-toggle {
+        background: var(--surface);
+        color: var(--ink-muted);
+        border-color: var(--rule);
+        padding: 0.5rem 0.95rem;
+        font-size: 0.85rem;
+      }
+
+      .btn-toggle[aria-pressed="true"] {
+        background: var(--ink);
+        color: #ffffff;
+        border-color: var(--ink);
+      }
+
+      .is-hidden {
+        display: none !important;
+      }
+
+      /* Section 1: Single Text Analyzer */
+      .analyzer-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+        align-items: stretch;
+      }
+
+      .verdict-panel {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+
+      .verdict-heading {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--ink-muted);
+        margin: 0 0 1rem;
+        padding-bottom: 0.65rem;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .state-block {
+        margin: auto 0;
+        padding: 0.75rem 0;
+      }
+
+      .state-title {
+        font-weight: 600;
+        font-size: 0.96rem;
+        margin: 0 0 0.35rem;
+        color: var(--ink);
+      }
+
+      .state-body {
+        margin: 0;
+        font-size: 0.9rem;
+        color: var(--ink-muted);
+      }
+
+      .state-error {
+        padding: 0.95rem 1.05rem;
+        border-radius: var(--radius-md);
+        background: var(--neg-bg);
+        border: 1px solid var(--neg-border);
+        color: var(--neg);
+      }
+
+      .state-error .state-title,
+      .state-error .state-body {
+        color: var(--neg);
+      }
+
+      .loading-track {
+        width: 100%;
+        height: 4px;
+        background: var(--surface-subtle);
+        border-radius: 2px;
+        overflow: hidden;
+        margin-top: 0.9rem;
+      }
+
+      .loading-fill {
+        width: 48%;
+        height: 100%;
+        background: var(--accent);
+        transition: width 250ms ease;
+      }
+
+      .verdict-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 1.1rem;
+      }
+
+      .verdict-tag {
+        display: inline-block;
+        padding: 0.28rem 0.7rem;
+        border-radius: var(--radius-sm);
+        font-size: 0.86rem;
+        font-weight: 700;
+        border: 1px solid transparent;
+        white-space: nowrap;
+      }
+
+      .verdict-tag.is-pos {
+        background: var(--pos-bg);
+        color: var(--pos);
+        border-color: var(--pos-border);
+      }
+
+      .verdict-tag.is-neg {
+        background: var(--neg-bg);
+        color: var(--neg);
+        border-color: var(--neg-border);
+      }
+
+      .verdict-tag.is-invalid {
+        background: var(--neutral-bg);
+        color: var(--ink-muted);
+        border-color: var(--neutral-border);
+      }
+
+      .confidence-readout {
+        text-align: right;
+      }
+
+      .confidence-label {
+        display: block;
+        font-size: 0.78rem;
+        color: var(--ink-muted);
+      }
+
+      .confidence-value {
+        font-size: 1.55rem;
+        font-weight: 700;
+        line-height: 1.15;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Per-Class Probability Bars (Feature 1) */
+      .class-prob-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        margin-bottom: 1.15rem;
+        padding: 0.9rem 1rem;
+        background: var(--bg);
+        border: 1px solid var(--rule);
+        border-radius: var(--radius-md);
+      }
+
+      .class-prob-title {
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: var(--ink-muted);
+        margin: 0;
+      }
+
+      .class-bar-item {
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+      }
+
+      .class-bar-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        font-size: 0.86rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .class-name-pos {
+        color: var(--pos);
+        font-weight: 600;
+      }
+
+      .class-name-neg {
+        color: var(--neg);
+        font-weight: 600;
+      }
+
+      .class-pct {
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .class-track {
+        width: 100%;
+        height: 10px;
+        background: var(--surface-subtle);
+        border: 1px solid var(--rule);
+        border-radius: var(--radius-sm);
+        overflow: hidden;
+      }
+
+      .class-fill-pos {
+        height: 100%;
+        background: var(--pos);
+        transition: width 250ms ease;
+      }
+
+      .class-fill-neg {
+        height: 100%;
+        background: var(--neg);
+        transition: width 250ms ease;
+      }
+
+      .preproc-box {
+        padding: 0.8rem 0.95rem;
+        background: var(--bg);
+        border: 1px solid var(--rule);
+        border-radius: var(--radius-md);
+      }
+
+      .preproc-title {
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: var(--ink-muted);
+        margin: 0 0 0.3rem;
+      }
+
+      .preproc-text {
+        margin: 0;
+        font-size: 0.88rem;
+        color: var(--ink);
+        word-break: break-word;
+      }
+
+      /* Section 2: Batch Prediction (Feature 2) */
+      .batch-controls-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+        align-items: start;
+      }
+
+      .dropzone {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 0.35rem;
+        width: 100%;
+        min-height: 124px;
+        padding: 1.15rem 1.25rem;
+        border: 1.5px dashed #9aa5b4;
+        border-radius: var(--radius-md);
+        background: var(--bg);
+        cursor: pointer;
+        transition: border-color 150ms ease, background-color 150ms ease;
+      }
+
+      .dropzone:hover,
+      .dropzone.is-dragover {
+        border-color: var(--accent);
+        background: #fdf2f4;
+      }
+
+      .dropzone-title {
+        font-weight: 600;
+        font-size: 0.94rem;
+        color: var(--ink);
+      }
+
+      .dropzone-sub {
+        font-size: 0.84rem;
+        color: var(--ink-muted);
+      }
+
+      .dropzone-file {
+        margin-top: 0.35rem;
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: var(--accent);
+        word-break: break-word;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      .batch-meta-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.85rem;
+        padding: 1rem 1.15rem;
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: var(--radius-md);
+        margin-top: 1.25rem;
+      }
+
+      .batch-meta-info {
+        font-size: 0.88rem;
+        color: var(--ink-muted);
+      }
+
+      .batch-meta-info strong {
+        color: var(--ink);
+      }
+
+      .preview-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin: 1.25rem 0 0.75rem;
+      }
+
+      .filter-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+
+      .preview-count {
+        font-size: 0.84rem;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .table-caption {
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: var(--ink);
+        margin: 0 0 0.65rem;
+      }
+
+      .table-scroll {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .data-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--surface);
+        border-top: 1.5px solid var(--rule-strong);
+        border-bottom: 1.5px solid var(--rule-strong);
+        font-variant-numeric: tabular-nums;
+        font-size: 0.88rem;
+      }
+
+      .data-table th,
+      .data-table td {
+        padding: 0.72rem 0.75rem;
+        border-bottom: 1px solid var(--rule);
+        text-align: left;
+        vertical-align: top;
+      }
+
+      .data-table thead th {
+        background: var(--surface-subtle);
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--ink);
+        white-space: nowrap;
+      }
+
+      .data-table tbody tr:last-child td {
+        border-bottom: none;
+      }
+
+      .col-review-text {
+        min-width: 220px;
+        max-width: 440px;
+        word-break: break-word;
+      }
+
+      .mini-prob {
+        min-width: 135px;
+      }
+
+      .mini-bar-wrap {
+        width: 100%;
+        height: 7px;
+        background: var(--surface-subtle);
+        border-radius: 3px;
+        overflow: hidden;
+        display: flex;
+        margin-bottom: 0.25rem;
+      }
+
+      .mini-bar-pos {
+        background: var(--pos);
+        height: 100%;
+      }
+
+      .mini-bar-neg {
+        background: var(--neg);
+        height: 100%;
+      }
+
+      .mini-prob-nums {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.76rem;
+        color: var(--ink-muted);
+      }
+
+      .pagination-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-top: 0.85rem;
+      }
+
+      .page-indicator {
+        font-size: 0.85rem;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Section 3: Automatic Visualization Dashboard (Feature 3) */
+      .metrics-ledger {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border-top: 1.5px solid var(--rule-strong);
+        border-bottom: 1.5px solid var(--rule-strong);
+        background: var(--surface);
+        margin-bottom: 1.75rem;
+      }
+
+      .metric-cell {
+        padding: 1rem 1.1rem;
+        border-bottom: 1px solid var(--rule);
+        border-right: 1px solid var(--rule);
+        min-width: 0;
+      }
+
+      .metric-cell:nth-child(2n) {
+        border-right: none;
+      }
+
+      .metric-cell:nth-last-child(-n + 2) {
+        border-bottom: none;
+      }
+
+      .metric-name {
+        font-size: 0.82rem;
+        color: var(--ink-muted);
+        margin-bottom: 0.2rem;
+      }
+
+      .metric-num {
+        font-family: var(--font-serif);
+        font-size: clamp(1.4rem, 2.3vw, 1.85rem);
+        font-weight: 600;
+        color: var(--ink);
+        line-height: 1.15;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .metric-num.is-pos-num {
+        color: var(--pos);
+      }
+
+      .metric-num.is-neg-num {
+        color: var(--neg);
+      }
+
+      .metric-note {
+        margin-top: 0.25rem;
+        font-size: 0.78rem;
+        color: var(--ink-muted);
+      }
+
+      .chart-panel {
+        margin-bottom: 1.5rem;
+      }
+
+      .chart-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+        padding-bottom: 0.75rem;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .chart-title {
+        font-size: 0.98rem;
+        font-weight: 600;
+        margin: 0;
+      }
+
+      .chart-body {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+        align-items: center;
+      }
+
+      .svg-stage {
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+
+      .svg-stage svg {
+        max-width: 100%;
+        height: auto;
+        display: block;
+      }
+
+      .chart-legend {
+        display: flex;
+        flex-direction: column;
+        gap: 0.85rem;
+      }
+
+      .legend-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.7rem 0.85rem;
+        border: 1px solid var(--rule);
+        border-radius: var(--radius-md);
+        background: var(--bg);
+      }
+
+      .legend-left {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        font-weight: 600;
+        font-size: 0.9rem;
+      }
+
+      .legend-swatch {
+        width: 14px;
+        height: 14px;
+        border-radius: 3px;
+        flex-shrink: 0;
+      }
+
+      .legend-swatch.pos {
+        background: var(--pos);
+      }
+
+      .legend-swatch.neg {
+        background: var(--neg);
+      }
+
+      .legend-stats {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .legend-count {
+        font-weight: 700;
+        font-size: 0.96rem;
+        display: block;
+      }
+
+      .legend-pct {
+        font-size: 0.8rem;
+        color: var(--ink-muted);
+      }
+
+      /* WordCloud Grid */
+      .wordcloud-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+      }
+
+      .wc-card {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .wc-header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
+        padding-bottom: 0.6rem;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .wc-title {
+        font-size: 0.95rem;
+        font-weight: 600;
+        margin: 0;
+      }
+
+      .wc-subtitle {
+        font-size: 0.8rem;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .wc-canvas-wrap {
+        background: var(--bg);
+        border: 1px solid var(--rule);
+        border-radius: var(--radius-md);
+        min-height: 240px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.5rem;
+      }
+
+      .wc-canvas-wrap svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+
+      .wc-word {
+        cursor: pointer;
+        transition: opacity 150ms ease;
+      }
+
+      .wc-word:hover,
+      .wc-word:focus {
+        opacity: 0.72;
+      }
+
+      .wc-readout {
+        margin: 0.65rem 0 0;
+        font-size: 0.82rem;
+        color: var(--ink-muted);
+        min-height: 1.4em;
+      }
+
+      .wc-top-terms {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin-top: 0.65rem;
+        padding-top: 0.65rem;
+        border-top: 1px solid var(--rule);
+      }
+
+      .term-chip {
+        font-size: 0.78rem;
+        padding: 0.22rem 0.55rem;
+        border-radius: var(--radius-sm);
+        background: var(--surface-subtle);
+        color: var(--ink);
+        border: 1px solid var(--rule);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Section 4: Confusion Matrix */
+      .matrix-layout {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+        align-items: start;
+      }
+
+      .cm-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--surface);
+        border-top: 1.5px solid var(--rule-strong);
+        border-bottom: 1.5px solid var(--rule-strong);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .cm-table th,
+      .cm-table td {
+        padding: 0.8rem 0.75rem;
+        border: 1px solid var(--rule);
+        text-align: center;
+      }
+
+      .cm-table thead th {
+        background: var(--surface-subtle);
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .cm-table tbody th {
+        background: var(--surface-subtle);
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: var(--ink);
+        text-align: left;
+      }
+
+      .cm-cell-hit {
+        background: var(--cm-hit-bg);
+        color: var(--cm-hit-ink);
+      }
+
+      .cm-count {
+        display: block;
+        font-size: 1.35rem;
+        font-weight: 700;
+        line-height: 1.2;
+      }
+
+      .cm-meta {
+        display: block;
+        font-size: 0.76rem;
+        color: var(--ink-muted);
+        margin-top: 0.15rem;
+      }
+
+      .cm-cell-hit .cm-meta {
+        color: var(--cm-hit-ink);
+      }
+
+      .matrix-summary {
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: var(--radius-md);
+        padding: 1.15rem 1.25rem;
+      }
+
+      .matrix-summary h3 {
+        font-size: 0.96rem;
+        font-weight: 600;
+        margin: 0 0 0.65rem;
+      }
+
+      .summary-list {
+        margin: 0;
+        padding-left: 1.15rem;
+        color: var(--ink-muted);
+        font-size: 0.9rem;
+      }
+
+      .summary-list li + li {
+        margin-top: 0.45rem;
+      }
+
+      .summary-list strong {
+        color: var(--ink);
+        font-weight: 600;
+      }
+
+      /* Section 5: Evaluation Figure & Lightbox */
+      .figure-frame {
+        margin: 0;
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: var(--radius-lg);
+        padding: 1rem;
+      }
+
+      .figure-trigger {
+        display: block;
+        width: 100%;
+        padding: 0;
+        border: none;
+        background: transparent;
+        cursor: zoom-in;
+        border-radius: var(--radius-sm);
+      }
+
+      .figure-img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: var(--radius-sm);
+      }
+
+      .figure-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-top: 0.9rem;
+        padding-top: 0.85rem;
+        border-top: 1px solid var(--rule);
+      }
+
+      .figure-caption {
+        font-size: 0.86rem;
+        color: var(--ink-muted);
+        max-width: 68ch;
+      }
+
+      .figure-caption strong {
+        color: var(--ink);
+      }
+
+      .lightbox {
+        position: fixed;
+        inset: 0;
+        background: rgba(22, 27, 34, 0.76);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        z-index: 50;
+      }
+
+      .lightbox-dialog {
+        background: var(--surface);
+        border-radius: var(--radius-lg);
+        max-width: 1200px;
+        width: 100%;
+        max-height: 92dvh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        box-shadow: 0 20px 50px rgba(22, 27, 34, 0.28);
+      }
+
+      .lightbox-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .lightbox-title {
+        font-size: 0.9rem;
+        font-weight: 600;
+        margin: 0;
+      }
+
+      .lightbox-body {
+        padding: 1rem;
+        overflow: auto;
+      }
+
+      .lightbox-body img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+
+      /* Footer */
+      .report-footer {
+        padding-top: 1.5rem;
+        border-top: 1px solid var(--rule);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.5rem 1.25rem;
+        font-size: 0.82rem;
+        color: var(--ink-muted);
+      }
+
+      /* Tablet state (>= 640px) */
+      @media (min-width: 640px) {
+        .page-shell {
+          padding: 1.5rem 1.75rem 3.5rem;
+        }
+
+        .panel {
+          padding: 1.5rem;
+        }
+
+        .spec-list {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+
+        .chart-body {
+          grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+        }
+
+        .figure-frame {
+          padding: 1.25rem;
+        }
+      }
+
+      /* Desktop state (>= 960px) */
+      @media (min-width: 960px) {
+        .page-shell {
+          padding: 1.75rem 2rem 4rem;
+        }
+
+        .masthead {
+          grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+          gap: 2.25rem;
+          align-items: end;
+          padding: 2.4rem 0 2.6rem;
+        }
+
+        .spec-list {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .analyzer-grid {
+          grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+          gap: 1.5rem;
+        }
+
+        .batch-controls-grid {
+          grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+          gap: 1.5rem;
+        }
+
+        .wordcloud-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 1.5rem;
+        }
+
+        .metrics-ledger {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+
+        .metric-cell {
+          border-bottom: none;
+          border-right: 1px solid var(--rule);
+        }
+
+        .metric-cell:nth-child(2n) {
+          border-right: 1px solid var(--rule);
+        }
+
+        .metric-cell:last-child {
+          border-right: none;
+        }
+
+        .matrix-layout {
+          grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+          gap: 1.75rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#uji">Langsung ke pengujian ulasan</a>
+
+    {% set cm = metrics.confusion_matrix if metrics and metrics.confusion_matrix else None %}
+    {% if cm %}
+      {% set tn = cm[0][0] %}
+      {% set fp = cm[0][1] %}
+      {% set fn = cm[1][0] %}
+      {% set tp = cm[1][1] %}
+      {% set total_test = tn + fp + fn + tp %}
+      {% set correct_pred = tn + tp %}
+      {% set wrong_pred = fp + fn %}
+    {% else %}
+      {% set total_test = 0 %}
+    {% endif %}
+
+    <div class="page-shell">
+      <nav class="top-nav" aria-label="Navigasi bagian laporan">
+        <a class="site-mark" href="#uji">Analisis Sentimen Home Credit</a>
+        <ul class="nav-links">
+          <li><a href="#uji">Uji Ulasan</a></li>
+          <li><a href="#batch">Prediksi Massal</a></li>
+          <li><a href="#dashboard">Dashboard Visualisasi</a></li>
+          <li><a href="#evaluasi">Evaluasi Model</a></li>
+          {% if model_info.has_eval_plot %}
+          <li><a href="#grafik">Grafik Pelatihan</a></li>
+          {% endif %}
+        </ul>
+      </nav>
+
+      <header class="masthead">
+        <div>
+          <h1 class="masthead-title">
+            Analisis Sentimen Ulasan Home Credit dengan Bidirectional LSTM
+          </h1>
+          <p class="masthead-lead">
+            Sistem klasifikasi ulasan pengguna Google Play Store ke dalam sentimen Positif atau
+            Negatif. Mendukung prediksi teks tunggal dengan skor probabilitas per kelas, prediksi
+            massal berkas CSV/Excel, serta dashboard visualisasi otomatis.
+          </p>
+        </div>
+
+        <dl class="spec-list" aria-label="Spesifikasi model">
+          <div class="spec-item">
+            <dt>Arsitektur</dt>
+            <dd>Bi-LSTM</dd>
+          </div>
+          <div class="spec-item">
+            <dt>Ukuran Kosakata</dt>
+            <dd>{{ "{:,}".format(model_info.vocab_size).replace(",", ".") }} token</dd>
+          </div>
+          <div class="spec-item">
+            <dt>Panjang Sekuens</dt>
+            <dd>{{ model_info.max_len }} kata</dd>
+          </div>
+          <div class="spec-item">
+            <dt>Kamus Slang / Data Uji</dt>
+            <dd>{{ model_info.slang_count }} kata / {{ total_test }} ulasan</dd>
+          </div>
+        </dl>
+      </header>
+
+      <main>
+        <!-- Bagian 1: Prediksi Teks Tunggal + Confidence Score per Kelas -->
+        <section id="uji" class="report-section" aria-labelledby="uji-heading">
+          <div class="section-header">
+            <h2 id="uji-heading" class="section-title">1. Pengujian Teks Tunggal &amp; Confidence Score</h2>
+            <p class="section-desc">
+              Masukkan satu teks ulasan untuk melihat klasifikasi sentimen, tingkat keyakinan
+              prediksi, dan perbandingan probabilitas masing-masing kelas.
+            </p>
+          </div>
+
+          <div class="analyzer-grid">
+            <form id="sentimentForm" class="panel" novalidate>
+              <div class="field-top">
+                <label for="reviewInput" class="field-label">Teks Ulasan</label>
+                <span id="charCounter" class="char-counter" aria-live="polite">0 kata, 0 karakter</span>
+              </div>
+              <textarea
+                id="reviewInput"
+                name="text"
+                placeholder="Ketik atau tempel ulasan aplikasi Home Credit di sini..."
+              ></textarea>
+              <p class="form-hint">
+                Tekan tombol di bawah atau gunakan Ctrl + Enter untuk menjalankan prediksi.
+              </p>
+              <div class="action-row">
+                <button id="predictBtn" type="submit" class="btn btn-primary">
+                  Analisis Sentimen
+                </button>
+                <button id="resetBtn" type="button" class="btn btn-secondary">
+                  Bersihkan
+                </button>
+              </div>
+            </form>
+
+            <div class="panel verdict-panel" aria-live="polite" aria-atomic="true">
+              <p class="verdict-heading">Hasil Prediksi Model</p>
+
+              <div id="emptyState" class="state-block">
+                <p class="state-title">Belum ada ulasan yang diuji</p>
+                <p class="state-body">
+                  Tulis teks ulasan pada kolom di sebelah kiri, lalu pilih Analisis Sentimen untuk
+                  menampilkan kelas prediksi, probabilitas Positif dan Negatif, serta teks bersih.
+                </p>
+              </div>
+
+              <div id="loadingState" class="state-block is-hidden">
+                <p class="state-title">Memproses ulasan...</p>
+                <p class="state-body">
+                  Server sedang membersihkan teks, menormalisasi slang, dan menghitung probabilitas
+                  untuk setiap kelas sentimen.
+                </p>
+                <div class="loading-track" role="progressbar" aria-label="Sedang memproses ulasan">
+                  <div class="loading-fill"></div>
+                </div>
+              </div>
+
+              <div id="errorState" class="state-block state-error is-hidden" role="alert">
+                <p class="state-title">Prediksi tidak dapat dijalankan</p>
+                <p id="errMsg" class="state-body"></p>
+              </div>
+
+              <div id="resultBox" class="is-hidden">
+                <div class="verdict-header">
+                  <div>
+                    <span id="sentimentPill" class="verdict-tag"></span>
+                  </div>
+                  <div class="confidence-readout">
+                    <span class="confidence-label">Confidence Score</span>
+                    <span id="confVal" class="confidence-value"></span>
+                  </div>
+                </div>
+
+                <div class="class-prob-list" aria-label="Probabilitas masing-masing kelas">
+                  <p class="class-prob-title">Distribusi Probabilitas per Kelas</p>
+
+                  <div class="class-bar-item">
+                    <div class="class-bar-head">
+                      <span class="class-name-pos">Positif</span>
+                      <span id="lblPos" class="class-pct">0%</span>
+                    </div>
+                    <div class="class-track" role="progressbar" aria-label="Probabilitas Positif" id="trackPos" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                      <div id="barPos" class="class-fill-pos" style="width: 0%"></div>
+                    </div>
+                  </div>
+
+                  <div class="class-bar-item">
+                    <div class="class-bar-head">
+                      <span class="class-name-neg">Negatif</span>
+                      <span id="lblNeg" class="class-pct">0%</span>
+                    </div>
+                    <div class="class-track" role="progressbar" aria-label="Probabilitas Negatif" id="trackNeg" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                      <div id="barNeg" class="class-fill-neg" style="width: 0%"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="preproc-box">
+                  <p class="preproc-title">Hasil Preprocessing (Masukan ke Model)</p>
+                  <p id="cleanText" class="preproc-text"></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Bagian 2: Batch Prediction (Upload & Download CSV/Excel) -->
+        <section id="batch" class="report-section" aria-labelledby="batch-heading">
+          <div class="section-header">
+            <h2 id="batch-heading" class="section-title">2. Prediksi Massal (Unggah CSV / Excel)</h2>
+            <p class="section-desc">
+              Unggah berkas berisi kumpulan ulasan untuk dianalisis sekaligus. Hasil prediksi
+              ditampilkan pada tabel pratinjau dan dapat diunduh sebagai berkas CSV lengkap.
+            </p>
+          </div>
+
+          <form id="batchForm" class="panel" novalidate>
+            <div class="batch-controls-grid">
+              <div>
+                <label for="batchFileInput" id="dropzone" class="dropzone">
+                  <span class="dropzone-title">Pilih atau seret berkas ulasan ke area ini</span>
+                  <span class="dropzone-sub">
+                    Format didukung: CSV (.csv) atau Excel (.xlsx, .xls), maksimal 4 MB.
+                  </span>
+                  <span id="selectedFileLabel" class="dropzone-file is-hidden"></span>
+                </label>
+                <input
+                  id="batchFileInput"
+                  type="file"
+                  name="file"
+                  accept=".csv,.xlsx,.xls"
+                  class="sr-only"
+                />
+              </div>
+
+              <div>
+                <div class="field-top">
+                  <label for="columnSelect" class="field-label">Kolom Teks Ulasan</label>
+                </div>
+                <select id="columnSelect" name="column" disabled>
+                  <option value="">Otomatis (pilih berkas terlebih dahulu)</option>
+                </select>
+                <p class="form-hint" id="columnHint">
+                  Kolom teks akan dideteksi otomatis setelah berkas dipilih, atau dapat diubah
+                  manual.
+                </p>
+                <div class="action-row">
+                  <button id="batchSubmitBtn" type="submit" class="btn btn-primary">
+                    Proses Prediksi Massal
+                  </button>
+                  <button id="batchResetBtn" type="button" class="btn btn-secondary">
+                    Bersihkan Berkas
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="batchLoadingState" class="state-block is-hidden" aria-live="polite">
+              <p class="state-title">Menganalisis berkas ulasan...</p>
+              <p class="state-body">
+                Model sedang membersihkan seluruh baris teks, menghitung probabilitas sentimen, dan
+                menyusun ringkasan visualisasi.
+              </p>
+              <div class="loading-track" role="progressbar" aria-label="Memproses prediksi massal">
+                <div class="loading-fill" style="width: 65%"></div>
+              </div>
+            </div>
+
+            <div id="batchErrorState" class="state-block state-error is-hidden" role="alert" style="margin-top: 1rem;">
+              <p class="state-title">Gagal memproses berkas</p>
+              <p id="batchErrMsg" class="state-body"></p>
+            </div>
+          </form>
+
+          <div id="batchEmptyState" class="panel" style="margin-top: 1.25rem;">
+            <p class="state-title">Belum ada hasil prediksi massal</p>
+            <p class="state-body">
+              Unggah berkas CSV atau Excel di atas lalu klik Proses Prediksi Massal. Tabel
+              pratinjau hasil dan tombol Unduh Hasil (CSV) akan muncul di sini.
+            </p>
+          </div>
+
+          <div id="batchResultArea" class="is-hidden">
+            <div class="batch-meta-bar">
+              <div id="batchMetaInfo" class="batch-meta-info"></div>
+              <a id="downloadCsvBtn" href="#" class="btn btn-download" download>
+                Unduh Hasil (CSV)
+              </a>
+            </div>
+
+            <div class="preview-toolbar">
+              <div class="filter-group" role="group" aria-label="Filter hasil prediksi">
+                <button type="button" class="btn btn-toggle" data-filter="all" aria-pressed="true">
+                  Semua (<span id="filterCountAll">0</span>)
+                </button>
+                <button type="button" class="btn btn-toggle" data-filter="Positif" aria-pressed="false">
+                  Positif (<span id="filterCountPos">0</span>)
+                </button>
+                <button type="button" class="btn btn-toggle" data-filter="Negatif" aria-pressed="false">
+                  Negatif (<span id="filterCountNeg">0</span>)
+                </button>
+              </div>
+              <span id="previewCountLabel" class="preview-count"></span>
+            </div>
+
+            <p class="table-caption">Tabel 1. Pratinjau Hasil Prediksi Massal</p>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">No.</th>
+                    <th scope="col">Teks Ulasan</th>
+                    <th scope="col">Sentimen</th>
+                    <th scope="col">Probabilitas (Positif / Negatif)</th>
+                    <th scope="col">Confidence</th>
+                  </tr>
+                </thead>
+                <tbody id="batchPreviewBody"></tbody>
+              </table>
+            </div>
+
+            <div class="pagination-bar">
+              <span id="pageIndicator" class="page-indicator"></span>
+              <div class="action-row">
+                <button id="prevPageBtn" type="button" class="btn btn-secondary">
+                  Sebelumnya
+                </button>
+                <button id="nextPageBtn" type="button" class="btn btn-secondary">
+                  Berikutnya
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Bagian 3: Dashboard Visualisasi Otomatis (Feature 3) -->
+        <section id="dashboard" class="report-section" aria-labelledby="dashboard-heading">
+          <div class="section-header">
+            <h2 id="dashboard-heading" class="section-title">3. Dashboard Visualisasi Otomatis</h2>
+            <p class="section-desc">
+              Ringkasan visual otomatis dari berkas hasil prediksi massal, mencakup distribusi
+              sentimen (Pie Chart / Bar Chart) serta WordCloud terpisah untuk ulasan Positif dan
+              Negatif.
+            </p>
+          </div>
+
+          <div id="dashboardEmptyState" class="panel">
+            <p class="state-title">Menunggu data prediksi massal</p>
+            <p class="state-body">
+              Unggah dan proses berkas CSV atau Excel pada bagian Prediksi Massal di atas. Grafik
+              proporsi sentimen dan WordCloud ulasan Positif serta Negatif akan terbentuk otomatis
+              di sini.
+            </p>
+          </div>
+
+          <div id="dashboardContent" class="is-hidden">
+            <div class="metrics-ledger" aria-label="Ringkasan statistik berkas">
+              <div class="metric-cell">
+                <div class="metric-name">Total Ulasan Valid</div>
+                <div id="dashTotalVal" class="metric-num">0</div>
+                <div id="dashTotalNote" class="metric-note">Dari berkas unggahan</div>
+              </div>
+              <div class="metric-cell">
+                <div class="metric-name">Sentimen Positif</div>
+                <div id="dashPosVal" class="metric-num is-pos-num">0</div>
+                <div id="dashPosPct" class="metric-note">0%</div>
+              </div>
+              <div class="metric-cell">
+                <div class="metric-name">Sentimen Negatif</div>
+                <div id="dashNegVal" class="metric-num is-neg-num">0</div>
+                <div id="dashNegPct" class="metric-note">0%</div>
+              </div>
+              <div class="metric-cell">
+                <div class="metric-name">Rata-rata Confidence</div>
+                <div id="dashAvgConf" class="metric-num">0%</div>
+                <div class="metric-note">Keyakinan rata-rata model</div>
+              </div>
+            </div>
+
+            <div class="panel chart-panel">
+              <div class="chart-header">
+                <h3 class="chart-title">Proporsi dan Jumlah Sentimen pada Berkas Unggahan</h3>
+                <div class="filter-group" role="group" aria-label="Pilih tipe grafik sentimen">
+                  <button
+                    id="chartPieBtn"
+                    type="button"
+                    class="btn btn-toggle"
+                    aria-pressed="true"
+                  >
+                    Pie Chart
+                  </button>
+                  <button
+                    id="chartBarBtn"
+                    type="button"
+                    class="btn btn-toggle"
+                    aria-pressed="false"
+                  >
+                    Bar Chart
+                  </button>
+                </div>
+              </div>
+
+              <div class="chart-body">
+                <div id="sentimentChartStage" class="svg-stage"></div>
+                <div class="chart-legend" aria-label="Rincian jumlah sentimen">
+                  <div class="legend-row">
+                    <span class="legend-left">
+                      <span class="legend-swatch pos" aria-hidden="true"></span>
+                      <span>Sentimen Positif</span>
+                    </span>
+                    <span class="legend-stats">
+                      <span id="legendPosCount" class="legend-count">0 ulasan</span>
+                      <span id="legendPosPct" class="legend-pct">0%</span>
+                    </span>
+                  </div>
+                  <div class="legend-row">
+                    <span class="legend-left">
+                      <span class="legend-swatch neg" aria-hidden="true"></span>
+                      <span>Sentimen Negatif</span>
+                    </span>
+                    <span class="legend-stats">
+                      <span id="legendNegCount" class="legend-count">0 ulasan</span>
+                      <span id="legendNegPct" class="legend-pct">0%</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="wordcloud-grid">
+              <div class="panel wc-card">
+                <div class="wc-header">
+                  <h3 class="wc-title">WordCloud Ulasan Positif</h3>
+                  <span id="wcPosCount" class="wc-subtitle">0 kata unik ditampilkan</span>
+                </div>
+                <div id="wcPosStage" class="wc-canvas-wrap"></div>
+                <p id="wcPosReadout" class="wc-readout">
+                  Arahkan kursor atau klik kata untuk melihat jumlah kemunculannya.
+                </p>
+                <div id="wcPosTopTerms" class="wc-top-terms" aria-label="Kata tersering ulasan positif"></div>
+              </div>
+
+              <div class="panel wc-card">
+                <div class="wc-header">
+                  <h3 class="wc-title">WordCloud Ulasan Negatif</h3>
+                  <span id="wcNegCount" class="wc-subtitle">0 kata unik ditampilkan</span>
+                </div>
+                <div id="wcNegStage" class="wc-canvas-wrap"></div>
+                <p id="wcNegReadout" class="wc-readout">
+                  Arahkan kursor atau klik kata untuk melihat jumlah kemunculannya.
+                </p>
+                <div id="wcNegTopTerms" class="wc-top-terms" aria-label="Kata tersering ulasan negatif"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Bagian 4: Evaluasi Model (Data Uji) -->
+        <section id="evaluasi" class="report-section" aria-labelledby="evaluasi-heading">
+          <div class="section-header">
+            <h2 id="evaluasi-heading" class="section-title">4. Evaluasi Performa Model pada Data Uji</h2>
+            <p class="section-desc">
+              Ringkasan metrik klasifikasi dan confusion matrix yang dibaca langsung dari berkas
+              evaluasi model.
+            </p>
+          </div>
+
+          <p class="table-caption">Tabel 2. Ringkasan Metrik Evaluasi ({{ total_test }} data uji)</p>
+          <div class="metrics-ledger">
+            <div class="metric-cell">
+              <div class="metric-name">Accuracy</div>
+              <div class="metric-num">{{ "%.2f"|format((metrics.accuracy or 0) * 100) }}%</div>
+              <div class="metric-note">Proporsi prediksi tepat</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-name">Precision</div>
+              <div class="metric-num">{{ "%.2f"|format((metrics.precision or 0) * 100) }}%</div>
+              <div class="metric-note">Ketepatan kelas Positif</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-name">Recall</div>
+              <div class="metric-num">{{ "%.2f"|format((metrics.recall or 0) * 100) }}%</div>
+              <div class="metric-note">Cakupan kelas Positif</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-name">F1-Score</div>
+              <div class="metric-num">{{ "%.2f"|format((metrics.f1_score or 0) * 100) }}%</div>
+              <div class="metric-note">Rata-rata harmonis P &amp; R</div>
+            </div>
+          </div>
+
+          {% if cm %}
+          <div class="matrix-layout">
+            <div>
+              <p class="table-caption">Tabel 3. Confusion Matrix Data Uji</p>
+              <div class="table-scroll">
+                <table class="cm-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Aktual / Prediksi</th>
+                      <th scope="col">Prediksi Negatif</th>
+                      <th scope="col">Prediksi Positif</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">Aktual Negatif</th>
+                      <td class="cm-cell-hit">
+                        <span class="cm-count">{{ tn }}</span>
+                        <span class="cm-meta">True Negative ({{ "%.1f"|format((tn / total_test) * 100) }}%)</span>
+                      </td>
+                      <td>
+                        <span class="cm-count">{{ fp }}</span>
+                        <span class="cm-meta">False Positive ({{ "%.1f"|format((fp / total_test) * 100) }}%)</span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Aktual Positif</th>
+                      <td>
+                        <span class="cm-count">{{ fn }}</span>
+                        <span class="cm-meta">False Negative ({{ "%.1f"|format((fn / total_test) * 100) }}%)</span>
+                      </td>
+                      <td class="cm-cell-hit">
+                        <span class="cm-count">{{ tp }}</span>
+                        <span class="cm-meta">True Positive ({{ "%.1f"|format((tp / total_test) * 100) }}%)</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="matrix-summary">
+              <h3>Pembacaan Hasil Matrix</h3>
+              <ul class="summary-list">
+                <li>
+                  Dari total <strong>{{ total_test }} ulasan uji</strong>, model mengklasifikasikan
+                  <strong>{{ correct_pred }} ulasan</strong> dengan tepat ({{ tn }} negatif dan
+                  {{ tp }} positif).
+                </li>
+                <li>
+                  Terdapat <strong>{{ wrong_pred }} kesalahan prediksi</strong>, terdiri dari
+                  <strong>{{ fp }} False Positive</strong> (ulasan negatif terbaca positif) dan
+                  <strong>{{ fn }} False Negative</strong> (ulasan positif terbaca negatif).
+                </li>
+                <li>
+                  Kelas negatif dikenali lebih konsisten ({{ tn }} dari {{ tn + fp }} ulasan
+                  negatif tepat) dibanding kelas positif ({{ tp }} dari {{ fn + tp }} ulasan positif
+                  tepat).
+                </li>
+              </ul>
+            </div>
+          </div>
+          {% else %}
+          <div class="panel">
+            <p class="state-title">Data confusion matrix belum tersedia</p>
+            <p class="state-body">
+              Pastikan berkas evaluasi/hasil_evaluasi.json memuat kunci confusion_matrix.
+            </p>
+          </div>
+          {% endif %}
+        </section>
+
+        <!-- Bagian 5: Grafik Evaluasi Model -->
+        {% if model_info.has_eval_plot %}
+        <section id="grafik" class="report-section" aria-labelledby="grafik-heading">
+          <div class="section-header">
+            <h2 id="grafik-heading" class="section-title">5. Grafik Evaluasi dan Kurva Pelatihan</h2>
+            <p class="section-desc">
+              Visualisasi confusion matrix serta perkembangan akurasi dan loss selama pelatihan
+              model Bidirectional LSTM.
+            </p>
+          </div>
+
+          <figure class="figure-frame">
+            <button
+              id="openLightboxBtn"
+              type="button"
+              class="figure-trigger"
+              aria-label="Perbesar Gambar 1: Confusion Matrix, Kurva Accuracy, dan Kurva Loss"
+            >
+              <img
+                src="/evaluasi/grafik"
+                alt="Grafik evaluasi model Bidirectional LSTM yang menampilkan Confusion Matrix data uji, Kurva Accuracy, dan Kurva Loss pada data latih dan validasi"
+                class="figure-img"
+              />
+            </button>
+            <div class="figure-footer">
+              <figcaption class="figure-caption">
+                <strong>Gambar 1.</strong> Perbandingan Confusion Matrix data uji, Kurva Accuracy,
+                dan Kurva Loss selama 10 epoch pelatihan.
+              </figcaption>
+              <button id="zoomBtn" type="button" class="btn btn-secondary">
+                Perbesar Grafik
+              </button>
+            </div>
+          </figure>
+        </section>
+        {% endif %}
+      </main>
+
+      <footer class="report-footer">
+        <span>Sistem Analisis Sentimen Home Credit (Bidirectional LSTM)</span>
+        <span>Sumber evaluasi: hasil_evaluasi.json dan evaluasi_model_lstm.png</span>
+      </footer>
+    </div>
+
+    {% if model_info.has_eval_plot %}
+    <div
+      id="lightbox"
+      class="lightbox is-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="lightboxTitle"
+    >
+      <div class="lightbox-dialog">
+        <div class="lightbox-bar">
+          <h3 id="lightboxTitle" class="lightbox-title">
+            Gambar 1. Confusion Matrix, Kurva Accuracy, dan Kurva Loss
+          </h3>
+          <button id="closeLightboxBtn" type="button" class="btn btn-secondary">Tutup</button>
+        </div>
+        <div class="lightbox-body">
+          <img
+            src="/evaluasi/grafik"
+            alt="Tampilan diperbesar dari grafik Confusion Matrix, Kurva Accuracy, dan Kurva Loss"
+          />
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <script>
+      /* =====================================================================
+         1. Prediksi Teks Tunggal + Confidence Score per Kelas
+         ===================================================================== */
+      const form = document.getElementById("sentimentForm");
+      const reviewInput = document.getElementById("reviewInput");
+      const charCounter = document.getElementById("charCounter");
+      const predictBtn = document.getElementById("predictBtn");
+      const resetBtn = document.getElementById("resetBtn");
+
+      const emptyState = document.getElementById("emptyState");
+      const loadingState = document.getElementById("loadingState");
+      const errorState = document.getElementById("errorState");
+      const errMsg = document.getElementById("errMsg");
+      const resultBox = document.getElementById("resultBox");
+
+      function showPanelState(stateName) {
+        emptyState.classList.toggle("is-hidden", stateName !== "empty");
+        loadingState.classList.toggle("is-hidden", stateName !== "loading");
+        errorState.classList.toggle("is-hidden", stateName !== "error");
+        resultBox.classList.toggle("is-hidden", stateName !== "result");
+      }
+
+      function updateCounter() {
+        const val = reviewInput.value;
+        const trimmed = val.trim();
+        const words = trimmed ? trimmed.split(/\s+/).length : 0;
+        charCounter.textContent = words + " kata, " + val.length + " karakter";
+      }
+
+      function resetForm() {
+        reviewInput.value = "";
+        updateCounter();
+        showPanelState("empty");
+        reviewInput.focus();
+      }
+
+      async function analyzeReview() {
+        const text = reviewInput.value.trim();
+
+        if (!text) {
+          errMsg.textContent =
+            "Kolom teks ulasan masih kosong. Masukkan minimal satu kata lalu coba lagi.";
+          showPanelState("error");
+          reviewInput.focus();
+          return;
+        }
+
+        predictBtn.disabled = true;
+        predictBtn.textContent = "Memproses...";
+        showPanelState("loading");
+
+        try {
+          const res = await fetch("/api/predict", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text }),
+          });
+
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || "Server gagal memproses teks ulasan.");
+          }
+
+          const pill = document.getElementById("sentimentPill");
+          pill.textContent = "Sentimen " + data.sentimen;
+          pill.className =
+            "verdict-tag " + (data.sentimen === "Positif" ? "is-pos" : "is-neg");
+
+          document.getElementById("confVal").textContent = data.confidence + "%";
+          document.getElementById("barPos").style.width = data.prob_positif + "%";
+          document.getElementById("barNeg").style.width = data.prob_negatif + "%";
+          document.getElementById("trackPos").setAttribute("aria-valuenow", data.prob_positif);
+          document.getElementById("trackNeg").setAttribute("aria-valuenow", data.prob_negatif);
+          document.getElementById("lblPos").textContent = data.prob_positif + "%";
+          document.getElementById("lblNeg").textContent = data.prob_negatif + "%";
+          document.getElementById("cleanText").textContent = data.teks_bersih;
+
+          showPanelState("result");
+        } catch (err) {
+          errMsg.textContent =
+            err.message ||
+            "Gagal terhubung ke server prediksi. Pastikan app.py sedang berjalan lalu ulangi.";
+          showPanelState("error");
+        } finally {
+          predictBtn.disabled = false;
+          predictBtn.textContent = "Analisis Sentimen";
+        }
+      }
+
+      reviewInput.addEventListener("input", updateCounter);
+      reviewInput.addEventListener("keydown", function (event) {
+        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+          event.preventDefault();
+          analyzeReview();
+        }
+      });
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        analyzeReview();
+      });
+
+      resetBtn.addEventListener("click", resetForm);
+      updateCounter();
+
+      /* =====================================================================
+         2. Batch Prediction (Upload CSV/Excel, Preview Table, Download CSV)
+         ===================================================================== */
+      const batchForm = document.getElementById("batchForm");
+      const batchFileInput = document.getElementById("batchFileInput");
+      const dropzone = document.getElementById("dropzone");
+      const selectedFileLabel = document.getElementById("selectedFileLabel");
+      const columnSelect = document.getElementById("columnSelect");
+      const columnHint = document.getElementById("columnHint");
+      const batchSubmitBtn = document.getElementById("batchSubmitBtn");
+      const batchResetBtn = document.getElementById("batchResetBtn");
+
+      const batchLoadingState = document.getElementById("batchLoadingState");
+      const batchErrorState = document.getElementById("batchErrorState");
+      const batchErrMsg = document.getElementById("batchErrMsg");
+      const batchEmptyState = document.getElementById("batchEmptyState");
+      const batchResultArea = document.getElementById("batchResultArea");
+      const batchMetaInfo = document.getElementById("batchMetaInfo");
+      const downloadCsvBtn = document.getElementById("downloadCsvBtn");
+
+      const batchPreviewBody = document.getElementById("batchPreviewBody");
+      const previewCountLabel = document.getElementById("previewCountLabel");
+      const pageIndicator = document.getElementById("pageIndicator");
+      const prevPageBtn = document.getElementById("prevPageBtn");
+      const nextPageBtn = document.getElementById("nextPageBtn");
+      const filterButtons = document.querySelectorAll("[data-filter]");
+
+      const dashboardEmptyState = document.getElementById("dashboardEmptyState");
+      const dashboardContent = document.getElementById("dashboardContent");
+      const chartPieBtn = document.getElementById("chartPieBtn");
+      const chartBarBtn = document.getElementById("chartBarBtn");
+      const sentimentChartStage = document.getElementById("sentimentChartStage");
+
+      const ALLOWED_EXTS = [".csv", ".xlsx", ".xls"];
+      const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+      const ROWS_PER_PAGE = 15;
+
+      let selectedFile = null;
+      let batchRows = [];
+      let activeFilter = "all";
+      let currentPage = 1;
+      let currentSummary = null;
+      let currentChartMode = "pie";
+      let currentDownloadUrl = null;
+
+      function revokeDownloadUrl() {
+        if (currentDownloadUrl) {
+          URL.revokeObjectURL(currentDownloadUrl);
+          currentDownloadUrl = null;
+        }
+      }
+
+      function formatBytes(bytes) {
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+        return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+      }
+
+      function getFileExtension(name) {
+        const idx = name.lastIndexOf(".");
+        return idx >= 0 ? name.slice(idx).toLowerCase() : "";
+      }
+
+      function showBatchError(message) {
+        batchErrMsg.textContent = message;
+        batchErrorState.classList.remove("is-hidden");
+      }
+
+      function clearBatchError() {
+        batchErrMsg.textContent = "";
+        batchErrorState.classList.add("is-hidden");
+      }
+
+      function escapeHtml(text) {
+        return String(text)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      async function inspectFileColumns(file) {
+        clearBatchError();
+        const ext = getFileExtension(file.name);
+        if (!ALLOWED_EXTS.includes(ext)) {
+          selectedFile = null;
+          selectedFileLabel.classList.add("is-hidden");
+          columnSelect.innerHTML = '<option value="">Otomatis (pilih berkas terlebih dahulu)</option>';
+          columnSelect.disabled = true;
+          showBatchError(
+            "Format berkas '" +
+              (ext || "tidak dikenal") +
+              "' tidak didukung. Unggah berkas berformat CSV (.csv) atau Excel (.xlsx / .xls)."
+          );
+          return;
+        }
+
+        if (file.size > MAX_UPLOAD_BYTES) {
+          selectedFile = null;
+          selectedFileLabel.classList.add("is-hidden");
+          columnSelect.innerHTML = '<option value="">Otomatis (pilih berkas terlebih dahulu)</option>';
+          columnSelect.disabled = true;
+          showBatchError(
+            "Ukuran berkas (" +
+              formatBytes(file.size) +
+              ") melebihi batas maksimal 4 MB. Gunakan berkas yang lebih kecil atau pecah data menjadi beberapa bagian."
+          );
+          return;
+        }
+
+        selectedFile = file;
+        selectedFileLabel.textContent = "Berkas terpilih: " + file.name + " (" + formatBytes(file.size) + ")";
+        selectedFileLabel.classList.remove("is-hidden");
+
+        columnSelect.disabled = true;
+        columnSelect.innerHTML = '<option value="">Membaca daftar kolom...</option>';
+
+        const fd = new FormData();
+        fd.append("file", file);
+
+        try {
+          const res = await fetch("/api/batch-columns", { method: "POST", body: fd });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || "Gagal membaca daftar kolom dari berkas.");
+          }
+
+          columnSelect.innerHTML = "";
+          data.columns.forEach(function (col) {
+            const opt = document.createElement("option");
+            opt.value = col;
+            opt.textContent = col === data.detected_column ? col + " (terdeteksi otomatis)" : col;
+            if (col === data.detected_column) {
+              opt.selected = true;
+            }
+            columnSelect.appendChild(opt);
+          });
+          columnSelect.disabled = false;
+          columnHint.textContent =
+            "Terdeteksi " + data.columns.length + " kolom. Anda dapat mengganti kolom target sebelum memproses.";
+        } catch (err) {
+          columnSelect.innerHTML = '<option value="">Deteksi otomatis saat diproses</option>';
+          columnSelect.disabled = true;
+          showBatchError(err.message);
+        }
+      }
+
+      batchFileInput.addEventListener("change", function () {
+        if (batchFileInput.files && batchFileInput.files[0]) {
+          inspectFileColumns(batchFileInput.files[0]);
+        }
+      });
+
+      ["dragenter", "dragover"].forEach(function (evtName) {
+        dropzone.addEventListener(evtName, function (event) {
+          event.preventDefault();
+          dropzone.classList.add("is-dragover");
+        });
+      });
+
+      ["dragleave", "drop"].forEach(function (evtName) {
+        dropzone.addEventListener(evtName, function (event) {
+          event.preventDefault();
+          dropzone.classList.remove("is-dragover");
+        });
+      });
+
+      dropzone.addEventListener("drop", function (event) {
+        const files = event.dataTransfer && event.dataTransfer.files;
+        if (files && files[0]) {
+          inspectFileColumns(files[0]);
+        }
+      });
+
+      function resetBatchUI() {
+        revokeDownloadUrl();
+        downloadCsvBtn.href = "#";
+        selectedFile = null;
+        batchRows = [];
+        currentSummary = null;
+        activeFilter = "all";
+        currentPage = 1;
+        batchFileInput.value = "";
+        selectedFileLabel.textContent = "";
+        selectedFileLabel.classList.add("is-hidden");
+        columnSelect.innerHTML = '<option value="">Otomatis (pilih berkas terlebih dahulu)</option>';
+        columnSelect.disabled = true;
+        columnHint.textContent =
+          "Kolom teks akan dideteksi otomatis setelah berkas dipilih, atau dapat diubah manual.";
+        clearBatchError();
+        batchLoadingState.classList.add("is-hidden");
+        batchResultArea.classList.add("is-hidden");
+        batchEmptyState.classList.remove("is-hidden");
+        dashboardContent.classList.add("is-hidden");
+        dashboardEmptyState.classList.remove("is-hidden");
+      }
+
+      batchResetBtn.addEventListener("click", resetBatchUI);
+
+      function getFilteredRows() {
+        if (activeFilter === "all") return batchRows;
+        return batchRows.filter(function (row) {
+          return row.sentimen === activeFilter;
+        });
+      }
+
+      function renderBatchTable() {
+        const filtered = getFilteredRows();
+        const total = filtered.length;
+        const totalPages = Math.max(1, Math.ceil(total / ROWS_PER_PAGE));
+        if (currentPage > totalPages) currentPage = totalPages;
+
+        const startIdx = (currentPage - 1) * ROWS_PER_PAGE;
+        const pageItems = filtered.slice(startIdx, startIdx + ROWS_PER_PAGE);
+
+        if (total === 0) {
+          batchPreviewBody.innerHTML =
+            '<tr><td colspan="5" style="text-align:center;color:var(--ink-muted);padding:1.25rem;">Tidak ada baris ulasan yang cocok dengan filter ini.</td></tr>';
+          previewCountLabel.textContent = "Menampilkan 0 dari 0 baris";
+          pageIndicator.textContent = "Halaman 1 dari 1";
+          prevPageBtn.disabled = true;
+          nextPageBtn.disabled = true;
+          return;
+        }
+
+        const htmlRows = pageItems.map(function (row) {
+          let tagClass = "is-invalid";
+          if (row.sentimen === "Positif") tagClass = "is-pos";
+          else if (row.sentimen === "Negatif") tagClass = "is-neg";
+
+          const probHtml =
+            row.prob_positif !== null && row.prob_negatif !== null
+              ? '<div class="mini-prob">' +
+                '<div class="mini-bar-wrap" aria-hidden="true">' +
+                '<div class="mini-bar-pos" style="width:' +
+                row.prob_positif +
+                '%"></div>' +
+                '<div class="mini-bar-neg" style="width:' +
+                row.prob_negatif +
+                '%"></div>' +
+                "</div>" +
+                '<div class="mini-prob-nums">' +
+                "<span>Pos " +
+                row.prob_positif +
+                "%</span>" +
+                "<span>Neg " +
+                row.prob_negatif +
+                "%</span>" +
+                "</div>" +
+                "</div>"
+              : '<span style="color:var(--ink-muted);font-size:0.82rem;">Teks kosong</span>';
+
+          const confHtml =
+            row.confidence !== null ? "<strong>" + row.confidence + "%</strong>" : "-";
+
+          const displayText = row.teks_asli && row.teks_asli.trim()
+            ? escapeHtml(row.teks_asli)
+            : '<span style="color:var(--ink-muted);">(baris kosong)</span>';
+
+          return (
+            "<tr>" +
+            "<td>" +
+            row.row_number +
+            "</td>" +
+            '<td class="col-review-text">' +
+            displayText +
+            "</td>" +
+            '<td><span class="verdict-tag ' +
+            tagClass +
+            '">' +
+            escapeHtml(row.sentimen) +
+            "</span></td>" +
+            "<td>" +
+            probHtml +
+            "</td>" +
+            "<td>" +
+            confHtml +
+            "</td>" +
+            "</tr>"
+          );
+        });
+
+        batchPreviewBody.innerHTML = htmlRows.join("");
+        const endNum = startIdx + pageItems.length;
+        previewCountLabel.textContent =
+          "Menampilkan baris " + (startIdx + 1) + " hingga " + endNum + " dari " + total + " baris";
+        pageIndicator.textContent = "Halaman " + currentPage + " dari " + totalPages;
+        prevPageBtn.disabled = currentPage <= 1;
+        nextPageBtn.disabled = currentPage >= totalPages;
+      }
+
+      filterButtons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          activeFilter = btn.getAttribute("data-filter");
+          currentPage = 1;
+          filterButtons.forEach(function (b) {
+            b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+          });
+          renderBatchTable();
+        });
+      });
+
+      prevPageBtn.addEventListener("click", function () {
+        if (currentPage > 1) {
+          currentPage -= 1;
+          renderBatchTable();
+        }
+      });
+
+      nextPageBtn.addEventListener("click", function () {
+        const totalPages = Math.max(1, Math.ceil(getFilteredRows().length / ROWS_PER_PAGE));
+        if (currentPage < totalPages) {
+          currentPage += 1;
+          renderBatchTable();
+        }
+      });
+
+      batchForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        clearBatchError();
+
+        if (!selectedFile) {
+          showBatchError(
+            "Belum ada berkas yang dipilih. Unggah berkas CSV (.csv) atau Excel (.xlsx / .xls) terlebih dahulu."
+          );
+          return;
+        }
+
+        const fd = new FormData();
+        fd.append("file", selectedFile);
+        if (columnSelect.value) {
+          fd.append("column", columnSelect.value);
+        }
+
+        batchSubmitBtn.disabled = true;
+        batchSubmitBtn.textContent = "Memproses...";
+        batchLoadingState.classList.remove("is-hidden");
+
+        try {
+          const res = await fetch("/api/batch-predict", { method: "POST", body: fd });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || "Gagal menjalankan prediksi massal.");
+          }
+
+          batchRows = data.rows || [];
+          currentSummary = data.summary;
+          activeFilter = "all";
+          currentPage = 1;
+
+          filterButtons.forEach(function (b) {
+            b.setAttribute("aria-pressed", b.getAttribute("data-filter") === "all" ? "true" : "false");
+          });
+
+          document.getElementById("filterCountAll").textContent = data.summary.total_rows;
+          document.getElementById("filterCountPos").textContent = data.summary.positif_count;
+          document.getElementById("filterCountNeg").textContent = data.summary.negatif_count;
+
+          const invalidNote =
+            data.summary.invalid_rows > 0
+              ? ", " + data.summary.invalid_rows + " baris kosong/tidak valid"
+              : "";
+
+          batchMetaInfo.innerHTML =
+            "Berkas <strong>" +
+            escapeHtml(data.source_filename) +
+            "</strong>, kolom <strong>" +
+            escapeHtml(data.selected_column) +
+            "</strong> (" +
+            data.summary.valid_rows +
+            " ulasan valid diprediksi" +
+            invalidNote +
+            ").";
+
+          revokeDownloadUrl();
+          if (typeof data.csv_content === "string") {
+            const csvBlob = new Blob(["\uFEFF" + data.csv_content], {
+              type: "text/csv;charset=utf-8;",
+            });
+            currentDownloadUrl = URL.createObjectURL(csvBlob);
+            downloadCsvBtn.href = currentDownloadUrl;
+          } else {
+            downloadCsvBtn.href = "#";
+          }
+          downloadCsvBtn.setAttribute("download", data.download_filename);
+
+          batchEmptyState.classList.add("is-hidden");
+          batchResultArea.classList.remove("is-hidden");
+          renderBatchTable();
+
+          // Otomatis bangun Dashboard Visualisasi (Pie/Bar Chart + WordCloud)
+          renderDashboard(data.summary, data.wordclouds);
+        } catch (err) {
+          showBatchError(
+            err.message || "Terjadi kendala saat memproses berkas. Pastikan format berkas sesuai."
+          );
+        } finally {
+          batchLoadingState.classList.add("is-hidden");
+          batchSubmitBtn.disabled = false;
+          batchSubmitBtn.textContent = "Proses Prediksi Massal";
+        }
+      });
+
+      /* =====================================================================
+         3. Dashboard Visualisasi Otomatis (SVG Pie/Bar Chart & SVG WordCloud)
+         ===================================================================== */
+      function renderPieChartSvg(summary) {
+        const size = 240;
+        const cx = 120;
+        const cy = 120;
+        const r = 82;
+        const strokeWidth = 34;
+        const circumference = 2 * Math.PI * r;
+        const posFrac = summary.valid_rows ? summary.positif_count / summary.valid_rows : 0;
+        const negFrac = summary.valid_rows ? summary.negatif_count / summary.valid_rows : 0;
+        const posLen = posFrac * circumference;
+        const negLen = negFrac * circumference;
+
+        return (
+          '<svg width="' +
+          size +
+          '" height="' +
+          size +
+          '" viewBox="0 0 ' +
+          size +
+          " " +
+          size +
+          '" role="img" aria-label="Pie Chart proporsi sentimen: Positif ' +
+          summary.positif_pct +
+          "%, Negatif " +
+          summary.negatif_pct +
+          '%">' +
+          '<circle cx="' +
+          cx +
+          '" cy="' +
+          cy +
+          '" r="' +
+          r +
+          '" fill="none" stroke="#e5e9f0" stroke-width="' +
+          strokeWidth +
+          '" />' +
+          (posLen > 0
+            ? '<circle cx="' +
+              cx +
+              '" cy="' +
+              cy +
+              '" r="' +
+              r +
+              '" fill="none" stroke="#146c43" stroke-width="' +
+              strokeWidth +
+              '" stroke-dasharray="' +
+              posLen.toFixed(2) +
+              " " +
+              circumference.toFixed(2) +
+              '" transform="rotate(-90 ' +
+              cx +
+              " " +
+              cy +
+              ')" />'
+            : "") +
+          (negLen > 0
+            ? '<circle cx="' +
+              cx +
+              '" cy="' +
+              cy +
+              '" r="' +
+              r +
+              '" fill="none" stroke="#b42318" stroke-width="' +
+              strokeWidth +
+              '" stroke-dasharray="' +
+              negLen.toFixed(2) +
+              " " +
+              circumference.toFixed(2) +
+              '" stroke-dashoffset="' +
+              (-posLen).toFixed(2) +
+              '" transform="rotate(-90 ' +
+              cx +
+              " " +
+              cy +
+              ')" />'
+            : "") +
+          '<text x="' +
+          cx +
+          '" y="' +
+          (cy - 4) +
+          '" text-anchor="middle" font-size="26" font-weight="700" fill="#161b22">' +
+          summary.valid_rows +
+          "</text>" +
+          '<text x="' +
+          cx +
+          '" y="' +
+          (cy + 18) +
+          '" text-anchor="middle" font-size="12" fill="#4b5563">Ulasan Valid</text>' +
+          "</svg>"
+        );
+      }
+
+      function renderBarChartSvg(summary) {
+        const w = 420;
+        const h = 230;
+        const padLeft = 48;
+        const padRight = 24;
+        const padTop = 34;
+        const padBottom = 42;
+        const chartW = w - padLeft - padRight;
+        const chartH = h - padTop - padBottom;
+        const maxVal = Math.max(1, summary.positif_count, summary.negatif_count);
+        const barW = 76;
+        const posH = (summary.positif_count / maxVal) * chartH;
+        const negH = (summary.negatif_count / maxVal) * chartH;
+
+        const posX = padLeft + chartW * 0.28 - barW / 2;
+        const negX = padLeft + chartW * 0.72 - barW / 2;
+        const baseY = padTop + chartH;
+
+        const gridLines = [0, 0.5, 1]
+          .map(function (ratio) {
+            const y = baseY - ratio * chartH;
+            const val = Math.round(maxVal * ratio);
+            return (
+              '<line x1="' +
+              padLeft +
+              '" y1="' +
+              y.toFixed(1) +
+              '" x2="' +
+              (w - padRight) +
+              '" y2="' +
+              y.toFixed(1) +
+              '" stroke="#e2e7ee" stroke-width="1" />' +
+              '<text x="' +
+              (padLeft - 8) +
+              '" y="' +
+              (y + 4).toFixed(1) +
+              '" text-anchor="end" font-size="11" fill="#4b5563">' +
+              val +
+              "</text>"
+            );
+          })
+          .join("");
+
+        return (
+          '<svg width="' +
+          w +
+          '" height="' +
+          h +
+          '" viewBox="0 0 ' +
+          w +
+          " " +
+          h +
+          '" role="img" aria-label="Bar Chart jumlah sentimen: Positif ' +
+          summary.positif_count +
+          " ulasan, Negatif " +
+          summary.negatif_count +
+          ' ulasan">' +
+          gridLines +
+          '<line x1="' +
+          padLeft +
+          '" y1="' +
+          baseY +
+          '" x2="' +
+          (w - padRight) +
+          '" y2="' +
+          baseY +
+          '" stroke="#161b22" stroke-width="1.2" />' +
+          '<rect x="' +
+          posX.toFixed(1) +
+          '" y="' +
+          (baseY - posH).toFixed(1) +
+          '" width="' +
+          barW +
+          '" height="' +
+          posH.toFixed(1) +
+          '" rx="4" fill="#146c43" />' +
+          '<text x="' +
+          (posX + barW / 2).toFixed(1) +
+          '" y="' +
+          (baseY - posH - 8).toFixed(1) +
+          '" text-anchor="middle" font-size="13" font-weight="700" fill="#146c43">' +
+          summary.positif_count +
+          " (" +
+          summary.positif_pct +
+          "%)</text>" +
+          '<text x="' +
+          (posX + barW / 2).toFixed(1) +
+          '" y="' +
+          (baseY + 22) +
+          '" text-anchor="middle" font-size="13" font-weight="600" fill="#161b22">Positif</text>' +
+          '<rect x="' +
+          negX.toFixed(1) +
+          '" y="' +
+          (baseY - negH).toFixed(1) +
+          '" width="' +
+          barW +
+          '" height="' +
+          negH.toFixed(1) +
+          '" rx="4" fill="#b42318" />' +
+          '<text x="' +
+          (negX + barW / 2).toFixed(1) +
+          '" y="' +
+          (baseY - negH - 8).toFixed(1) +
+          '" text-anchor="middle" font-size="13" font-weight="700" fill="#b42318">' +
+          summary.negatif_count +
+          " (" +
+          summary.negatif_pct +
+          "%)</text>" +
+          '<text x="' +
+          (negX + barW / 2).toFixed(1) +
+          '" y="' +
+          (baseY + 22) +
+          '" text-anchor="middle" font-size="13" font-weight="600" fill="#161b22">Negatif</text>' +
+          "</svg>"
+        );
+      }
+
+      function renderActiveSentimentChart() {
+        if (!currentSummary) return;
+        sentimentChartStage.innerHTML =
+          currentChartMode === "pie"
+            ? renderPieChartSvg(currentSummary)
+            : renderBarChartSvg(currentSummary);
+      }
+
+      chartPieBtn.addEventListener("click", function () {
+        currentChartMode = "pie";
+        chartPieBtn.setAttribute("aria-pressed", "true");
+        chartBarBtn.setAttribute("aria-pressed", "false");
+        renderActiveSentimentChart();
+      });
+
+      chartBarBtn.addEventListener("click", function () {
+        currentChartMode = "bar";
+        chartPieBtn.setAttribute("aria-pressed", "false");
+        chartBarBtn.setAttribute("aria-pressed", "true");
+        renderActiveSentimentChart();
+      });
+
+      // Collision-free spiral WordCloud generator (pure SVG, zero CDN dependency)
+      const measureCanvas = document.createElement("canvas");
+      const measureCtx = measureCanvas.getContext("2d");
+
+      function renderWordCloud(stageEl, countEl, readoutEl, topTermsEl, words, palette, emptyMsg) {
+        topTermsEl.innerHTML = "";
+        if (!words || words.length === 0) {
+          countEl.textContent = "0 kata";
+          stageEl.innerHTML =
+            '<p class="state-body" style="padding:1rem;text-align:center;">' +
+            escapeHtml(emptyMsg) +
+            "</p>";
+          readoutEl.textContent = "Tidak ada data kata untuk kategori ini.";
+          return;
+        }
+
+        const W = 520;
+        const H = 280;
+        const cx = W / 2;
+        const cy = H / 2;
+        const maxCount = words[0].count;
+        const minCount = words[words.length - 1].count;
+        const placed = [];
+
+        function overlaps(box) {
+          if (box.x < 8 || box.y < 8 || box.x + box.w > W - 8 || box.y + box.h > H - 8) {
+            return true;
+          }
+          for (let i = 0; i < placed.length; i++) {
+            const p = placed[i];
+            if (
+              box.x < p.x + p.w &&
+              box.x + box.w > p.x &&
+              box.y < p.y + p.h &&
+              box.y + box.h > p.y
+            ) {
+              return true;
+            }
+          }
+          return false;
+        }
+
+        const svgItems = [];
+        words.forEach(function (item, idx) {
+          const norm =
+            maxCount === minCount ? 1 : (item.count - minCount) / (maxCount - minCount);
+          const fontSize = Math.round(13 + Math.pow(norm, 0.72) * 29);
+          const fontWeight = norm > 0.45 ? 700 : 600;
+          measureCtx.font = fontWeight + " " + fontSize + 'px "Plus Jakarta Sans", sans-serif';
+          const textWidth = measureCtx.measureText(item.word).width + 8;
+          const textHeight = fontSize * 1.12;
+
+          let placedBox = null;
+          let angle = idx * 0.65;
+          for (let step = 0; step < 480; step++) {
+            const radius = 2.4 * step * 0.24;
+            const x = cx + radius * Math.cos(angle) * 1.45 - textWidth / 2;
+            const y = cy + radius * Math.sin(angle) - textHeight / 2;
+            const candidate = { x: x, y: y, w: textWidth, h: textHeight };
+            if (!overlaps(candidate)) {
+              placedBox = candidate;
+              break;
+            }
+            angle += 0.34;
+          }
+
+          if (placedBox) {
+            placed.push(placedBox);
+            const color = palette[idx % palette.length];
+            const tx = (placedBox.x + placedBox.w / 2).toFixed(1);
+            const ty = (placedBox.y + placedBox.h * 0.78).toFixed(1);
+            svgItems.push(
+              '<text class="wc-word" tabindex="0" data-word="' +
+                escapeHtml(item.word) +
+                '" data-count="' +
+                item.count +
+                '" x="' +
+                tx +
+                '" y="' +
+                ty +
+                '" text-anchor="middle" font-size="' +
+                fontSize +
+                '" font-weight="' +
+                fontWeight +
+                '" fill="' +
+                color +
+                '">' +
+                escapeHtml(item.word) +
+                "<title>" +
+                escapeHtml(item.word) +
+                ": " +
+                item.count +
+                " kemunculan</title></text>"
+            );
+          }
+        });
+
+        countEl.textContent = placed.length + " kata tersering";
+        stageEl.innerHTML =
+          '<svg viewBox="0 0 ' +
+          W +
+          " " +
+          H +
+          '" role="img" aria-label="WordCloud menampilkan ' +
+          placed.length +
+          ' kata yang paling sering muncul">' +
+          svgItems.join("") +
+          "</svg>";
+
+        readoutEl.textContent = "Arahkan kursor atau klik kata untuk melihat jumlah kemunculannya.";
+
+        stageEl.querySelectorAll(".wc-word").forEach(function (el) {
+          function announceWord() {
+            const w = el.getAttribute("data-word");
+            const c = el.getAttribute("data-count");
+            readoutEl.textContent = 'Kata terpilih: "' + w + '" (' + c + " kemunculan)";
+          }
+          el.addEventListener("mouseenter", announceWord);
+          el.addEventListener("focus", announceWord);
+          el.addEventListener("click", announceWord);
+        });
+
+        // Tampilkan 6 kata teratas sebagai ringkasan angka di bawah WordCloud
+        words.slice(0, 6).forEach(function (item) {
+          const chip = document.createElement("span");
+          chip.className = "term-chip";
+          chip.textContent = item.word + " (" + item.count + ")";
+          topTermsEl.appendChild(chip);
+        });
+      }
+
+      function renderDashboard(summary, wordclouds) {
+        document.getElementById("dashTotalVal").textContent = summary.valid_rows;
+        document.getElementById("dashTotalNote").textContent =
+          summary.invalid_rows > 0
+            ? summary.invalid_rows + " baris kosong dilewati"
+            : "Dari " + summary.total_rows + " baris berkas";
+
+        document.getElementById("dashPosVal").textContent = summary.positif_count;
+        document.getElementById("dashPosPct").textContent = summary.positif_pct + "% dari ulasan valid";
+
+        document.getElementById("dashNegVal").textContent = summary.negatif_count;
+        document.getElementById("dashNegPct").textContent = summary.negatif_pct + "% dari ulasan valid";
+
+        document.getElementById("dashAvgConf").textContent = summary.avg_confidence + "%";
+
+        document.getElementById("legendPosCount").textContent = summary.positif_count + " ulasan";
+        document.getElementById("legendPosPct").textContent = summary.positif_pct + "%";
+        document.getElementById("legendNegCount").textContent = summary.negatif_count + " ulasan";
+        document.getElementById("legendNegPct").textContent = summary.negatif_pct + "%";
+
+        dashboardEmptyState.classList.add("is-hidden");
+        dashboardContent.classList.remove("is-hidden");
+
+        renderActiveSentimentChart();
+
+        renderWordCloud(
+          document.getElementById("wcPosStage"),
+          document.getElementById("wcPosCount"),
+          document.getElementById("wcPosReadout"),
+          document.getElementById("wcPosTopTerms"),
+          wordclouds.positif,
+          ["#0f5132", "#146c43", "#1d7a4f", "#2c8a5e"],
+          "Tidak ditemukan kata dominan pada ulasan Positif di berkas ini."
+        );
+
+        renderWordCloud(
+          document.getElementById("wcNegStage"),
+          document.getElementById("wcNegCount"),
+          document.getElementById("wcNegReadout"),
+          document.getElementById("wcNegTopTerms"),
+          wordclouds.negatif,
+          ["#8a1c14", "#b42318", "#c8102e", "#9f2a22"],
+          "Tidak ditemukan kata dominan pada ulasan Negatif di berkas ini."
+        );
+      }
+
+      /* =====================================================================
+         4. Lightbox Grafik Evaluasi
+         ===================================================================== */
+      const lightbox = document.getElementById("lightbox");
+      const openLightboxBtn = document.getElementById("openLightboxBtn");
+      const zoomBtn = document.getElementById("zoomBtn");
+      const closeLightboxBtn = document.getElementById("closeLightboxBtn");
+      let lastTrigger = null;
+
+      function openLightbox(triggerEl) {
+        if (!lightbox) return;
+        lastTrigger = triggerEl || zoomBtn;
+        lightbox.classList.remove("is-hidden");
+        document.body.style.overflow = "hidden";
+        closeLightboxBtn.focus();
+      }
+
+      function closeLightbox() {
+        if (!lightbox || lightbox.classList.contains("is-hidden")) return;
+        lightbox.classList.add("is-hidden");
+        document.body.style.overflow = "";
+        if (lastTrigger) lastTrigger.focus();
+      }
+
+      if (openLightboxBtn) {
+        openLightboxBtn.addEventListener("click", function () {
+          openLightbox(openLightboxBtn);
+        });
+      }
+      if (zoomBtn) {
+        zoomBtn.addEventListener("click", function () {
+          openLightbox(zoomBtn);
+        });
+      }
+      if (closeLightboxBtn) {
+        closeLightboxBtn.addEventListener("click", closeLightbox);
+      }
+      if (lightbox) {
+        lightbox.addEventListener("click", function (event) {
+          if (event.target === lightbox) {
+            closeLightbox();
+          }
+        });
+        document.addEventListener("keydown", function (event) {
+          if (event.key === "Escape" && !lightbox.classList.contains("is-hidden")) {
+            closeLightbox();
+          }
+        });
+      }
+    </script>
+  </body>
+</html>

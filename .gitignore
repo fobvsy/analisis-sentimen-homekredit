@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Environment & local secrets
+.env
+.env.*
+
+# Vercel
+.vercel/
+
+# Arsip training (tidak diperlukan saat runtime)
+hasil_training_colab.zip
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
